@@ -2,6 +2,14 @@
 
 NovaShop es una tienda académica con un catálogo, un carrito, un historial de compras y un panel de administración. React conserva el carrito de cada cliente en su pestaña. NestJS autentica las solicitudes mediante JWT y ejecuta las reglas de negocio. Prisma guarda usuarios, categorías, productos, pedidos y detalles en PostgreSQL. La compra registra un pedido sin efectuar un cobro.
 
+## Estructura del repositorio
+
+| Carpeta | Contenido |
+| --- | --- |
+| [`frontend/`](frontend/) | Interfaz React, recursos y configuración de Vite. |
+| [`backend/`](backend/) | API NestJS, pruebas, modelo Prisma y migraciones de PostgreSQL. |
+| [`docs/`](docs/) | Video y guía de demostración. |
+
 ## Video demostrativo
 
 La grabación muestra la aplicación en ejecución con PostgreSQL y cuentas de prueba. Recorre el catálogo, el registro de cliente, el carrito, la compra, el historial y la cancelación desde el panel administrativo. [Ver o descargar el video (MP4)](docs/novashop-demo.mp4)
@@ -10,7 +18,7 @@ El recorrido incluye capítulos y datos para verificar el resultado de cada oper
 
 ## Ejecutar el proyecto existente
 
-Se requieren Node.js 22.12 o superior, npm y una instancia de PostgreSQL accesible. El frontend está en la raíz y el backend en `backend/`. Si ambos ya tienen instaladas las dependencias y la base ya contiene los datos del proyecto, basta con abrir dos terminales desde la raíz.
+Se requieren Node.js 22.12 o superior, npm y una instancia de PostgreSQL accesible. `frontend/` y `backend/` tienen sus propios comandos y archivos de configuración. Si ambos ya tienen instaladas las dependencias y la base ya contiene los datos del proyecto, abre dos terminales desde la raíz del repositorio.
 
 **Terminal del backend**
 
@@ -22,6 +30,7 @@ npm run start:dev
 **Terminal del frontend**
 
 ```sh
+cd frontend
 npm run dev -- --port 5173 --strictPort
 ```
 
@@ -30,8 +39,8 @@ Abre la tienda en [localhost:5173](http://localhost:5173). El endpoint de salud 
 ### Instalación en un entorno nuevo
 
 1. Clona el repositorio y crea una base vacía llamada `novashop` en PostgreSQL. Puedes hacerlo desde pgAdmin o con `CREATE DATABASE novashop;` en una sesión conectada como usuario con permiso de creación.
-2. Desde la raíz, ejecuta `npm ci`. Copia [`.env.example`](.env.example) como `.env` si necesitas cambiar la URL de la API.
-3. Entra a `backend/`, ejecuta `npm ci` y copia [`backend/.env.example`](backend/.env.example) como `backend/.env`. Completa `DATABASE_URL` y `JWT_SECRET`. Puedes generar una clave local con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+2. En `frontend/`, ejecuta `npm ci`. Si necesitas cambiar la URL de la API, copia [`frontend/.env.example`](frontend/.env.example) como `frontend/.env`.
+3. En `backend/`, ejecuta `npm ci` y copia [`backend/.env.example`](backend/.env.example) como `backend/.env`. Completa `DATABASE_URL` y `JWT_SECRET`. Puedes generar una clave local con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 4. Desde `backend/`, ejecuta los siguientes comandos. El script de carga está pensado para una **base nueva de demostración**. Si encuentra sus artículos en una base existente, actualiza sus precios y existencias.
 
    ```sh
@@ -45,7 +54,7 @@ Abre la tienda en [localhost:5173](http://localhost:5173). El endpoint de salud 
 
 | Ubicación | Variable | Uso |
 | --- | --- | --- |
-| Raíz, `.env` | `VITE_API_URL` | URL pública de la API. En local se usa `http://localhost:3000/api`. Vite incorpora el valor al compilar. |
+| `frontend/.env` | `VITE_API_URL` | URL pública de la API. En local se usa `http://localhost:3000/api`. Vite incorpora el valor al compilar. |
 | `backend/.env` | `DATABASE_URL` | Cadena PostgreSQL de la instalación, con usuario, contraseña y base de datos. |
 | `backend/.env` | `JWT_SECRET` | Clave privada usada por NestJS para firmar y verificar sesiones. |
 | `backend/.env` | `PORT` | Puerto de la API, por defecto `3000`. |
@@ -118,7 +127,7 @@ Una validación fallida o una transición inválida devuelve 400. Una sesión in
 
 ## Compilación y demostración
 
-En la raíz ejecuta `npm run lint` y `npm run build`. Para servir el frontend compilado, usa `npm run preview -- --port 4173 --strictPort`. En `backend/` ejecuta `npm run lint`, `npm run build`, `npm test -- --runInBand` y `npm run test:e2e -- --runInBand`. La suite e2e de Nest requiere la configuración de JWT y una base accesible. El backend compilado arranca con `npm run start:prod` desde esa carpeta.
+En `frontend/` ejecuta `npm run lint` y `npm run build`. Para servir el frontend compilado desde esa carpeta, usa `npm run preview -- --port 4173 --strictPort`. En `backend/` ejecuta `npm run lint`, `npm run build`, `npm test -- --runInBand` y `npm run test:e2e -- --runInBand`. La suite e2e de Nest requiere la configuración de JWT y una base accesible. El backend compilado arranca con `npm run start:prod` desde esa carpeta.
 
 Puedes demostrar la integración con este recorrido en una base de prueba.
 
