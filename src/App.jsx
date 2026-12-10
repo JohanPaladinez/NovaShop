@@ -1,594 +1,256 @@
-
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, clearToken, getToken, saveToken, sessionExpired } from './api';
+import AuthForm from './AuthForm';
+import AdminCatalog from './AdminCatalog';
+import ProductDetails from './ProductDetails';
+import { ProductImage, RequestStatus } from './Feedback';
+import { useRemoteData } from './useRemoteData';
 import './App.css';
 
-const initialProducts = [
-  {
-    id: 1,
-    name: 'Audífonos inalámbricos',
-    category: 'Tecnología',
-    price: 129900,
-    oldPrice: 159900,
-    stock: 12,
-    rating: 4.8,
-    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=700',
-    description: 'Audífonos modernos con sonido envolvente, diseño cómodo y conexión inalámbrica.'
-  },
-  {
-    id: 2,
-    name: 'Reloj inteligente',
-    category: 'Tecnología',
-    price: 189900,
-    oldPrice: 229900,
-    stock: 8,
-    rating: 4.9,
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700',
-    description: 'Reloj inteligente con diseño elegante para acompañarte en tus actividades diarias.'
-  },
-  {
-    id: 3,
-    name: 'Parlante portátil',
-    category: 'Tecnología',
-    price: 99900,
-    oldPrice: null,
-    stock: 15,
-    rating: 4.7,
-    image: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=700',
-    description: 'Parlante compacto y portátil, ideal para escuchar tu música favorita.'
-  },
-  {
-    id: 4,
-    name: 'Mochila urbana',
-    category: 'Accesorios',
-    price: 119900,
-    oldPrice: null,
-    stock: 10,
-    rating: 4.6,
-    image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=700',
-    description: 'Mochila versátil con amplio espacio para transportar tus objetos personales.'
-  },
-  {
-    id: 5,
-    name: 'Tenis deportivos',
-    category: 'Deporte',
-    price: 199900,
-    oldPrice: 249900,
-    stock: 6,
-    rating: 4.9,
-    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=700',
-    description: 'Calzado deportivo cómodo y ligero para tus entrenamientos y actividades.'
-  },
-  {
-    id: 6,
-    name: 'Lámpara decorativa',
-    category: 'Hogar',
-    price: 89900,
-    oldPrice: null,
-    stock: 9,
-    rating: 4.5,
-    image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=700',
-    description: 'Lámpara de diseño contemporáneo para darle un toque especial a tus espacios.'
-  },
-  {
-    id: 7,
-    name: 'Gafas de sol',
-    category: 'Accesorios',
-    price: 79900,
-    oldPrice: 99900,
-    stock: 0,
-    rating: 4.6,
-    image: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=700',
-    description: 'Gafas de sol con diseño moderno para complementar tu estilo.'
-  },
-  {
-    id: 8,
-    name: 'Cafetera de diseño',
-    category: 'Hogar',
-    price: 159900,
-    oldPrice: null,
-    stock: 5,
-    rating: 4.8,
-    image: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=700',
-    description: 'Una opción práctica para disfrutar de una buena taza de café en casa.'
-  }
-];
-
-const categories = [
-  'Todos',
-  'Tecnología',
-  'Hogar',
-  'Accesorios',
-  'Deporte'
-];
-
-// ==========================================
-// BASE DE DATOS SIMULADA
-// ==========================================
-
-let mockDatabaseProducts = initialProducts.map(
-  product => ({ ...product })
-);
-
-let mockDatabaseOrders = [];
-
-
-// SIMULACIÓN DEL TIEMPO DE RESPUESTA
-
-const apiDelay = (milliseconds = 500) =>
-  new Promise(resolve => setTimeout(resolve, milliseconds));
-
-
-// ==========================================
-// API REST SIMULADA
-// ==========================================
-
-const mockApi = {
-
-  // GET: CONSULTAR PRODUCTOS
-  async getProducts() {
-
-    console.group('GET /api/products');
-
-    console.log('Solicitud:', {
-      method: 'GET',
-      url: '/api/products'
-    });
-
-    await apiDelay();
-
-    const response = {
-      status: 200,
-      message: 'Productos consultados correctamente',
-      data: mockDatabaseProducts.map(
-        product => ({ ...product })
-      )
-    };
-
-    console.log('Respuesta:', response);
-
-    console.groupEnd();
-
-    return response;
-  },
-
-
-  // GET: CONSULTAR PEDIDOS
-  async getOrders() {
-
-    console.group('GET /api/orders');
-
-    console.log('Solicitud:', {
-      method: 'GET',
-      url: '/api/orders'
-    });
-
-    await apiDelay();
-
-    const response = {
-      status: 200,
-      message: 'Pedidos consultados correctamente',
-      data: mockDatabaseOrders.map(
-        order => ({ ...order })
-      )
-    };
-
-    console.log('Respuesta:', response);
-
-    console.groupEnd();
-
-    return response;
-  }
-
+const money = new Intl.NumberFormat('es-CO', {
+  style: 'currency', currency: 'COP', minimumFractionDigits: 0, maximumFractionDigits: 2,
+});
+const formatPrice = price => money.format(price);
+const formatDate = date => new Date(date).toLocaleString('es-CO');
+const statusNames = {
+  PENDING: 'Pendiente', CONFIRMED: 'Confirmado', SHIPPED: 'Enviado',
+  DELIVERED: 'Entregado', CANCELLED: 'Cancelado',
 };
+const nextStatuses = {
+  PENDING: ['CONFIRMED', 'CANCELLED'], CONFIRMED: ['SHIPPED', 'CANCELLED'],
+  SHIPPED: ['DELIVERED'], DELIVERED: [], CANCELLED: [],
+};
+const cartKey = userId => 'novashop_cart_' + userId;
 
-const demoUsers = [
-  {
-    id: 'admin-1',
-    name: 'Administrador NovaShop',
-    email: 'admin@novashop.com',
-    password: 'admin123',
-    role: 'admin'
-  },
-  {
-    id: 'client-1',
-    name: 'Cliente Demo',
-    email: 'cliente@novashop.com',
-    password: 'cliente123',
-    role: 'client'
+async function loadCatalog(signal) {
+  const [products, categories] = await Promise.all([api.getProducts(signal), api.getCategories(signal)]);
+  return { products, categories };
+}
+
+function readCart(userId) {
+  try {
+    const lines = JSON.parse(sessionStorage.getItem(cartKey(userId)) || '[]');
+    if (!Array.isArray(lines)) return [];
+    return lines.filter(line => line && typeof line.id === 'string' &&
+      Number.isInteger(line.quantity) && line.quantity > 0 && line.quantity <= 100).slice(0, 50);
+  } catch {
+    return [];
   }
-];
-
-const formatPrice = (price) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0
-  }).format(price);
+}
 
 function App() {
-  const [currentUser, setCurrentUser] = useState(null);
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
+  const [user, setUser] = useState(null);
+  const [checking, setChecking] = useState(() => Boolean(getToken()));
+  const [message, setMessage] = useState('');
+  const [restoreError, setRestoreError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    function expire() {
+      setUser(null);
+      setRestoreError('');
+      setChecking(false);
+      setMessage('Tu sesión venció. Inicia sesión para continuar.');
+    }
+    window.addEventListener(sessionExpired, expire);
+    const token = getToken();
+    if (token) {
+      api.getProfile(controller.signal).then(
+        result => {
+          if (!controller.signal.aborted && getToken() === token) {
+            saveToken(token);
+            setUser(result.user);
+          }
+        },
+        err => { if (!controller.signal.aborted && err.status !== 401) setRestoreError(err.message); },
+      ).finally(() => { if (!controller.signal.aborted) setChecking(false); });
+    }
+    return () => {
+      controller.abort();
+      window.removeEventListener(sessionExpired, expire);
+    };
+  }, [attempt]);
+
+  function logout() {
+    if (user) sessionStorage.removeItem(cartKey(user.id));
+    clearToken();
+    setUser(null);
+    setRestoreError('');
+    setMessage('');
+  }
+
+  if (checking || restoreError) {
+    return <main className="login-page"><section className="login-card">
+      <h1>NovaShop</h1>
+      {checking ? <p role="status">Verificando tu sesión…</p> : <>
+        <p role="alert" className="login-error">{restoreError}</p>
+        <button className="primary-button" onClick={() => {
+          setChecking(true);
+          setRestoreError('');
+          setAttempt(n => n + 1);
+        }}>Reintentar</button>
+        <button className="detail-button auth-switch" onClick={logout}>Volver al inicio de sesión</button>
+      </>}
+    </section></main>;
+  }
+  if (!user) return <AuthForm message={message} onSession={({ user: account, accessToken }) => {
+    saveToken(accessToken);
+    setMessage('');
+    setUser(account);
+  }} />;
+  return <Shop key={user.id} currentUser={user} handleLogout={logout} />;
+}
+
+function Shop({ currentUser, handleLogout }) {
+  const isAdmin = currentUser.role === 'ADMIN';
+  const isClient = currentUser.role === 'CLIENT';
+  const catalog = useRemoteData(loadCatalog);
+  const history = useRemoteData(api.getOrders);
+  const products = catalog.data?.products;
+  const categories = catalog.data?.categories ?? [];
+  const orders = history.data ?? [];
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('Todos');
-  const [minPrice, setMinPrice] = useState(0);
-  const [maxPrice, setMaxPrice] = useState(500000);
+  const [category, setCategory] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
   const [sort, setSort] = useState('featured');
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [cart, setCart] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [cartLines, setCartLines] = useState(() => readCart(currentUser.id));
   const [cartOpen, setCartOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [products, setProducts] = useState(initialProducts);
-  const [orders, setOrders] = useState([]);
-  const [activePage, setActivePage] = useState('store');
+  const [checkoutError, setCheckoutError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [activePage, setActivePage] = useState(isAdmin ? 'admin' : 'store');
   const [adminSearch, setAdminSearch] = useState('');
   const [adminStatusFilter, setAdminStatusFilter] = useState('Todos');
   const [expandedOrderId, setExpandedOrderId] = useState(null);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
-
-  // ==========================================
-  // CARGA INICIAL DE DATOS DESDE LA API
-  // ==========================================
+  const [statusError, setStatusError] = useState('');
+  const [updating, setUpdating] = useState(null);
 
   useEffect(() => {
+    if (cartLines.length) sessionStorage.setItem(cartKey(currentUser.id), JSON.stringify(cartLines));
+    else sessionStorage.removeItem(cartKey(currentUser.id));
+  }, [cartLines, currentUser.id]);
 
-    async function loadInitialData() {
-
-      try {
-
-        // CONSULTAR PRODUCTOS
-        const productsResponse = await mockApi.getProducts();
-
-        setProducts(productsResponse.data);
-
-
-        // CONSULTAR PEDIDOS
-        const ordersResponse = await mockApi.getOrders();
-
-        setOrders(ordersResponse.data);
-
-      } catch (error) {
-
-        console.error(
-          'Error al cargar los datos:',
-          error
-        );
-
-      }
-
-    }
-
-    loadInitialData();
-
-  }, []);
-
+  const byId = useMemo(() => new Map((products ?? []).map(p => [p.id, p])), [products]);
+  const cart = cartLines.map(line => ({
+    ...(byId.get(line.id) ?? { name: 'Producto no disponible', stock: 0, price: 0 }),
+    ...line,
+  }));
+  const cartCount = cartLines.reduce((sum, item) => sum + item.quantity, 0);
+  const cartTotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+  const invalidCart = cart.some(item => item.quantity > item.stock);
+  const canCheckout = isClient && cart.length > 0 && !catalog.loading && !catalog.error && !invalidCart;
   const filteredProducts = useMemo(() => {
-    let result = products.filter((product) => {
-      const matchesSearch = product.name
-        .toLowerCase()
-        .includes(search.toLowerCase());
-
-      const matchesCategory =
-        category === 'Todos' || product.category === category;
-
-      const matchesPrice =
-        product.price >= minPrice &&
-        product.price <= maxPrice;
-
-      return matchesSearch && matchesCategory && matchesPrice;
-    });
-
-    if (sort === 'low') {
-      result = [...result].sort((a, b) => a.price - b.price);
-    }
-
-    if (sort === 'high') {
-      result = [...result].sort((a, b) => b.price - a.price);
-    }
-
-    if (sort === 'rating') {
-      result = [...result].sort((a, b) => b.rating - a.rating);
-    }
-
+    const term = search.trim().toLocaleLowerCase('es');
+    const result = (products ?? []).filter(p =>
+      p.name.toLocaleLowerCase('es').includes(term) &&
+      (!category || p.categoryId === category) && p.price >= Number(minPrice) &&
+      (maxPrice === '' || p.price <= Number(maxPrice)));
+    if (sort === 'low') result.sort((a, b) => a.price - b.price);
+    if (sort === 'high') result.sort((a, b) => b.price - a.price);
+    if (sort === 'rating') result.sort((a, b) => b.rating - a.rating);
     return result;
   }, [products, search, category, minPrice, maxPrice, sort]);
 
-  const cartCount = cart.reduce(
-    (total, item) => total + item.quantity,
-    0
-  );
-
-  const cartTotal = cart.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
-  );
-
-  const totalSales = orders.reduce(
-    (total, order) => total + order.total,
-    0
-  );
-
-
-  const pendingOrders = orders.filter(
-    order => order.status === 'Pendiente'
-  ).length;
-
-  const confirmedOrders = orders.filter(
-    order => order.status === 'Confirmado'
-  ).length;
-
-  const deliveredOrders = orders.filter(
-    order => order.status === 'Entregado'
-  ).length;
-
+  const totalSales = orders.reduce((sum, order) => sum + (order.status === 'CANCELLED' ? 0 : order.total), 0);
+  const pendingOrders = orders.filter(o => o.status === 'PENDING').length;
+  const confirmedOrders = orders.filter(o => o.status === 'CONFIRMED').length;
+  const deliveredOrders = orders.filter(o => o.status === 'DELIVERED').length;
   const adminFilteredOrders = orders.filter(order => {
-    const searchText = adminSearch.toLowerCase();
-
-    const matchesSearch =
-      order.id.toLowerCase().includes(searchText) ||
-      order.customer.name.toLowerCase().includes(searchText);
-
-    const matchesStatus =
-      adminStatusFilter === 'Todos' ||
-      order.status === adminStatusFilter;
-
-    return matchesSearch && matchesStatus;
+    const term = adminSearch.trim().toLowerCase();
+    return (order.orderNumber.toLowerCase().includes(term) || order.customerName.toLowerCase().includes(term)) &&
+      (adminStatusFilter === 'Todos' || order.status === adminStatusFilter);
   });
 
-  // PEDIDOS DEL CLIENTE QUE INICIÓ SESIÓN
-  const customerOrders = orders.filter(
-    order => order.userId === currentUser?.id
-  );
+  function openPage(page) {
+    setActivePage(page);
+    setNotice('');
+    if (page === 'store' || page === 'catalog-admin') catalog.reload();
+    if (page === 'history' || page === 'admin') history.reload();
+  }
 
   function addToCart(product) {
-    if (product.stock === 0) return;
-
-    setCart((currentCart) => {
-      const existing = currentCart.find(
-        (item) => item.id === product.id
-      );
-
-      if (existing) {
-        if (existing.quantity >= product.stock) {
-          return currentCart;
-        }
-
-        return currentCart.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      }
-
-      return [...currentCart, { ...product, quantity: 1 }];
-    });
-
-    setNotice(`${product.name} agregado al carrito.`);
-    setSelectedProduct(null);
+    if (!isClient || !product.stock) return;
+    const quantity = cartLines.find(item => item.id === product.id)?.quantity ?? 0;
+    if (quantity >= Math.min(100, product.stock)) {
+      setSelectedId(null);
+      setNotice('Alcanzaste la cantidad disponible de este producto.');
+      return;
+    }
+    if (!quantity && cartLines.length >= 50) {
+      setSelectedId(null);
+      setNotice('Cada pedido admite hasta 50 productos distintos.');
+      return;
+    }
+    setCartLines(lines => quantity
+      ? lines.map(line => line.id === product.id ? { ...line, quantity: line.quantity + 1 } : line)
+      : [...lines, { id: product.id, quantity: 1 }]);
+    setSelectedId(null);
+    setNotice(product.name + ' agregado al carrito.');
+    if (byId.get(product.id)?.stock !== product.stock || byId.get(product.id)?.price !== product.price) catalog.reload();
   }
 
   function updateQuantity(id, amount) {
-    setCart((currentCart) =>
-      currentCart.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              quantity: Math.min(
-                item.stock,
-                Math.max(1, item.quantity + amount)
-              )
-            }
-          : item
-      )
-    );
+    const stock = byId.get(id)?.stock ?? 0;
+    setCartLines(lines => lines.map(line => line.id === id
+      ? { ...line, quantity: Math.max(1, Math.min(line.quantity + amount, stock || 1, 100)) }
+      : line));
   }
-
   function removeFromCart(id) {
-    setCart((currentCart) =>
-      currentCart.filter((item) => item.id !== id)
-    );
+    setCartLines(lines => lines.filter(line => line.id !== id));
   }
 
-  function confirmOrder(event) {
+  async function confirmOrder(event) {
     event.preventDefault();
-
-    if (cart.length === 0) return;
-
-    const formData = new FormData(event.currentTarget);
-
-    const newOrder = {
-      id: `NS-${Date.now().toString().slice(-6)}`,
-
-      userId: currentUser.id,
-
-      date: new Date().toLocaleString('es-CO'),
-
-      customer: {
-        name: formData.get('name').trim(),
-        email: formData.get('email').trim(),
-        phone: formData.get('phone').trim(),
-        city: formData.get('city').trim(),
-        address: formData.get('address').trim(),
-        notes: formData.get('notes').trim()
-      },
-
-      items: cart.map(item => ({ ...item })),
-
-      total: cartTotal,
-
-      status: 'Pendiente'
-    };
-
-    setOrders(current => [newOrder, ...current]);
-
-    setCart([]);
-    setCheckoutOpen(false);
-    setCartOpen(false);
-
-    setConfirmedOrder(newOrder);
-  }
-
-  function updateOrderStatus(orderId, newStatus) {
-    setOrders(currentOrders =>
-      currentOrders.map(order =>
-        order.id === orderId
-          ? { ...order, status: newStatus }
-          : order
-      )
-    );
-  }
-
-
-  // INICIAR SESIÓN
-  function handleLogin(event) {
-    event.preventDefault();
-
-    const normalizedEmail = loginEmail.trim().toLowerCase();
-
-    const user = demoUsers.find(
-      account =>
-        account.email === normalizedEmail &&
-        account.password === loginPassword
-    );
-
-    if (!user) {
-      setLoginError('Correo o contraseña incorrectos.');
+    if (!canCheckout || submittingRef.current) return;
+    const form = new FormData(event.currentTarget);
+    const delivery = Object.fromEntries(['phone', 'city', 'address', 'notes'].map(key => [key, form.get(key).trim()]));
+    if (!delivery.phone || !delivery.city || !delivery.address) {
+      setCheckoutError('Completa el teléfono, la ciudad y la dirección de entrega.');
       return;
     }
-
-    setCurrentUser({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role
-    });
-
-    setActivePage(
-      user.role === 'admin' ? 'admin' : 'store'
-    );
-
-    setLoginError('');
+    submittingRef.current = true;
+    setSubmitting(true);
+    setCheckoutError('');
+    try {
+      const { order } = await api.createOrder({
+        ...delivery, items: cartLines.map(({ id, quantity }) => ({ productId: id, quantity })),
+      });
+      setConfirmedOrder(order);
+      setCartLines([]);
+      setCheckoutOpen(false);
+      setCartOpen(false);
+      history.reload();
+      catalog.reload();
+    } catch (err) {
+      setCheckoutError(err.status ? err.message :
+        err.message + ' Consulta Mis pedidos antes de volver a confirmar la compra.');
+      if (err.status === 409 || err.status === 400) catalog.reload();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   }
 
-  // CERRAR SESIÓN
-  function handleLogout() {
-    setCurrentUser(null);
-    setLoginEmail('');
-    setLoginPassword('');
-    setLoginError('');
-
-    setActivePage('store');
-
-    setCart([]);
-    setCartOpen(false);
-    setCheckoutOpen(false);
-    setSelectedProduct(null);
-    setConfirmedOrder(null);
-  }
-
-  // MOSTRAR LOGIN SI NO HAY USUARIO CONECTADO
-  if (!currentUser) {
-    return (
-      <div className="store">
-        <main className="login-page">
-
-          <section className="login-card">
-
-            <div className="brand login-brand">
-              <span className="brand-icon">N</span>
-              <span>Nova<span>Shop</span></span>
-            </div>
-
-            <span className="eyebrow">
-              ACCESO A NOVASHOP
-            </span>
-
-            <h1>Iniciar sesión</h1>
-
-            <p>
-              Ingresa con tus credenciales para acceder
-              a tu cuenta.
-            </p>
-
-            <form
-              className="login-form"
-              onSubmit={handleLogin}
-            >
-
-              <label>
-                Correo electrónico
-
-                <input
-                  type="email"
-                  value={loginEmail}
-                  onChange={e => setLoginEmail(e.target.value)}
-                  placeholder="Correo electrónico"
-                  autoComplete="username"
-                  required
-                />
-              </label>
-
-              <label>
-                Contraseña
-
-                <input
-                  type="password"
-                  value={loginPassword}
-                  onChange={e => setLoginPassword(e.target.value)}
-                  placeholder="Contraseña"
-                  autoComplete="current-password"
-                  required
-                />
-              </label>
-
-              {loginError && (
-                <p className="login-error" role="alert">
-                  {loginError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                className="primary-button"
-              >
-                Ingresar
-              </button>
-
-            </form>
-
-            <div className="login-demo-accounts">
-
-              <strong>Cuentas de demostración</strong>
-
-              <p>
-                <b>Administrador:</b> admin@novashop.com
-              </p>
-
-              <p>
-                <b>Contraseña:</b> admin123
-              </p>
-
-              <p>
-                <b>Cliente:</b> cliente@novashop.com
-              </p>
-
-              <p>
-                <b>Contraseña:</b> cliente123
-              </p>
-
-            </div>
-
-            <small>
-              Acceso simulado para proyecto académico.
-            </small>
-
-          </section>
-
-        </main>
-      </div>
-    );
+  async function updateOrderStatus(id, status) {
+    if (!isAdmin || updating) return;
+    setUpdating(id);
+    setStatusError('');
+    try {
+      await api.updateOrderStatus(id, status);
+      history.reload();
+      if (status === 'CANCELLED') catalog.reload();
+    } catch (err) {
+      setStatusError(err.message);
+      history.reload();
+    } finally {
+      setUpdating(null);
+    }
   }
 
   return (
@@ -605,29 +267,28 @@ function App() {
 
           <nav className="main-nav">
 
-            {currentUser.role === 'client' && (
+            {isClient && (
               <>
-                <button onClick={() => setActivePage('store')}>
+                <button onClick={() => openPage('store')}>
                   Tienda
                 </button>
 
-                <button onClick={() => setActivePage('history')}>
-                  Mis pedidos ({customerOrders.length})
+                <button onClick={() => openPage('history')}>
+                  Mis pedidos ({history.data ? orders.length : '…'})
                 </button>
               </>
             )}
 
-            {currentUser.role === 'admin' && (
-              <button onClick={() => setActivePage('admin')}>
-                Administración
-              </button>
-            )}
+            {isAdmin && <>
+              <button onClick={() => openPage('admin')}>Administración</button>
+              <button onClick={() => openPage('catalog-admin')}>Gestionar catálogo</button>
+            </>}
 
           </nav>
 
           <div className="header-actions">
 
-            {currentUser.role === 'client' && (
+            {isClient && (
               <button
                 className="cart-button"
                 onClick={() => setCartOpen(true)}
@@ -727,9 +388,9 @@ function App() {
               <p>Encuentra lo que buscas de manera fácil y rápida.</p>
             </div>
 
-            <span className="results-count">
+            {!catalog.loading && !catalog.error && <span className="results-count">
               {filteredProducts.length} productos encontrados
-            </span>
+            </span>}
           </div>
 
           {/* BUSCADOR */}
@@ -747,16 +408,10 @@ function App() {
           <div className="filters">
 
             <div className="category-filters">
-              {categories.map((item) => (
-                <button
-                  key={item}
-                  className={`category-button ${
-                    category === item ? 'active' : ''
-                  }`}
-                  onClick={() => setCategory(item)}
-                >
-                  {item}
-                </button>
+              <button className={`category-button ${category === '' ? 'active' : ''}`} onClick={() => setCategory('')}>Todos</button>
+              {categories.map(item => (
+                <button key={item.id} className={`category-button ${category === item.id ? 'active' : ''}`}
+                  onClick={() => setCategory(item.id)}>{item.name}</button>
               ))}
             </div>
 
@@ -766,12 +421,10 @@ function App() {
                 Precio mínimo
                 <input
                   type="number"
-                  min="0"
-                  max={maxPrice}
+                  min="0" step="0.01" max={maxPrice || undefined} placeholder="0"
                   value={minPrice}
-                  onChange={(e) =>
-                    setMinPrice(Math.min(Number(e.target.value), maxPrice))
-                  }
+                  onChange={e => setMinPrice(e.target.value === '' ? '' :
+                    Math.max(0, Math.min(Number(e.target.value), maxPrice === '' ? Infinity : Number(maxPrice))))}
                 />
               </label>
 
@@ -779,16 +432,19 @@ function App() {
                 Precio máximo
                 <input
                   type="number"
-                  min={minPrice}
-                  max="500000"
+                  min={minPrice || 0} step="0.01" placeholder="Sin límite"
                   value={maxPrice}
-                  onChange={(e) =>
-                    setMaxPrice(Math.max(Number(e.target.value), minPrice))
-                  }
+                  onChange={e => setMaxPrice(e.target.value === '' ? '' : Math.max(Number(minPrice), Number(e.target.value)))}
                 />
               </label>
 
             </div>
+            <label className="catalog-sort">Ordenar por
+              <select className="admin-status-select" value={sort} onChange={e => setSort(e.target.value)}>
+                <option value="featured">Destacados</option><option value="low">Menor precio</option>
+                <option value="high">Mayor precio</option><option value="rating">Calificación</option>
+              </select>
+            </label>
           </div>
 
           {/* MENSAJE */}
@@ -800,7 +456,8 @@ function App() {
           )}
 
           {/* PRODUCTOS */}
-          {filteredProducts.length > 0 ? (
+          <RequestStatus resource={catalog} label="Cargando productos y categorías…" />
+          {!catalog.loading && !catalog.error && (filteredProducts.length > 0 ? (
             <div className="product-grid">
 
               {filteredProducts.map((product) => (
@@ -808,18 +465,19 @@ function App() {
 
                   <div
                     className="product-image"
-                    onClick={() => setSelectedProduct(product)}
+                    onClick={() => setSelectedId(product.id)}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        setSelectedProduct(product);
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedId(product.id);
                       }
                     }}
                   >
-                    <img src={product.image} alt={product.name} />
+                    <ProductImage src={product.image} alt={product.name} />
 
-                    {product.oldPrice && (
+                    {product.oldPrice > product.price && (
                       <span className="discount-tag">
                         OFERTA
                       </span>
@@ -847,7 +505,7 @@ function App() {
                     <div className="product-price">
                       <strong>{formatPrice(product.price)}</strong>
 
-                      {product.oldPrice && (
+                      {product.oldPrice > product.price && (
                         <del>{formatPrice(product.oldPrice)}</del>
                       )}
                     </div>
@@ -864,18 +522,19 @@ function App() {
 
                       <button
                         className="detail-button"
-                        onClick={() => setSelectedProduct(product)}
+                        onClick={() => setSelectedId(product.id)}
                       >
                         Ver detalle
                       </button>
 
-                      <button
+                      {isClient && <button
                         className="add-button"
+                        aria-label={`Agregar ${product.name} al carrito`}
                         disabled={product.stock === 0}
                         onClick={() => addToCart(product)}
                       >
                         +
-                      </button>
+                      </button>}
 
                     </div>
 
@@ -893,15 +552,15 @@ function App() {
               <button
                 onClick={() => {
                   setSearch('');
-                  setCategory('Todos');
-                  setMaxPrice(500000);
-                  setMinPrice(0);
+                    setCategory('');
+                    setMaxPrice('');
+                    setMinPrice('');
                 }}
               >
                 Limpiar filtros
               </button>
             </div>
-          )}
+          ))}
 
         </section>
 
@@ -934,18 +593,18 @@ function App() {
 
               <div>
                 <span>Número de pedido</span>
-                <strong>{confirmedOrder.id}</strong>
+                <strong>{confirmedOrder.orderNumber}</strong>
               </div>
 
               <div>
                 <span>Fecha del pedido</span>
-                <strong>{confirmedOrder.date}</strong>
+                <strong>{formatDate(confirmedOrder.createdAt)}</strong>
               </div>
 
               <div>
                 <span>Estado</span>
                 <strong className="pending-status">
-                  {confirmedOrder.status}
+                  {statusNames[confirmedOrder.status]}
                 </strong>
               </div>
 
@@ -966,7 +625,7 @@ function App() {
             </button>
 
             <small>
-              Proyecto académico · Confirmación simulada
+              Proyecto académico · Sin cobro en línea
             </small>
 
           </section>
@@ -976,7 +635,7 @@ function App() {
 
 
       {/* HISTORIAL DE PEDIDOS */}
-      {activePage === 'history' && (
+{isClient && activePage === 'history' && (
         <section className="management-page">
 
           <div className="management-heading">
@@ -991,13 +650,14 @@ function App() {
 
             <button
               className="back-store-button"
-              onClick={() => setActivePage('store')}
+              onClick={() => openPage('store')}
             >
               ← Volver a la tienda
             </button>
           </div>
 
-          {customerOrders.length === 0 ? (
+    <RequestStatus resource={history} label="Cargando tus pedidos…" />
+    {!history.loading && !history.error && (orders.length === 0 ? (
             <div className="history-empty">
               <span>📦</span>
               <h2>Aún no tienes pedidos</h2>
@@ -1008,7 +668,7 @@ function App() {
 
               <button
                 className="primary-button"
-                onClick={() => setActivePage('store')}
+                onClick={() => openPage('store')}
               >
                 Explorar productos
               </button>
@@ -1018,7 +678,7 @@ function App() {
 
             <div className="customer-orders">
 
-              {customerOrders.map(order => (
+        {orders.map(order => (
 
                 <article
                   className="customer-order-card"
@@ -1029,17 +689,17 @@ function App() {
 
                     <div>
                       <span>Número de pedido</span>
-                      <strong>{order.id}</strong>
+                      <strong>{order.orderNumber}</strong>
                     </div>
 
                     <span className="order-status">
-                      {order.status}
+                      {statusNames[order.status]}
                     </span>
 
                   </div>
 
                   <div className="customer-order-meta">
-                    <span>Fecha: {order.date}</span>
+                    <span>Fecha: {formatDate(order.createdAt)}</span>
 
                     <span>
                       Artículos: {
@@ -1060,13 +720,13 @@ function App() {
                         key={item.id}
                       >
 
-                        <img
-                          src={item.image}
-                          alt={item.name}
+                        <ProductImage
+                          src={byId.get(item.productId)?.image}
+                          alt={item.productName}
                         />
 
                         <div>
-                          <strong>{item.name}</strong>
+                          <strong>{item.productName}</strong>
                           <span>
                             Cantidad: {item.quantity}
                           </span>
@@ -1074,7 +734,7 @@ function App() {
 
                         <b>
                           {formatPrice(
-                            item.price * item.quantity
+                            item.unitPrice * item.quantity
                           )}
                         </b>
 
@@ -1093,9 +753,9 @@ function App() {
 
                   <div className="customer-order-delivery">
                     <strong>Datos de entrega</strong>
-                    <span>{order.customer.name}</span>
-                    <span>{order.customer.city}</span>
-                    <span>{order.customer.address}</span>
+                    <span>{order.customerName}</span>
+                    <span>{order.city}</span>
+                    <span>{order.address}</span>
                   </div>
 
                 </article>
@@ -1104,7 +764,7 @@ function App() {
 
             </div>
 
-          )}
+    ))}
 
         </section>
       )}
@@ -1112,7 +772,8 @@ function App() {
 
 
       {/* PANEL ADMINISTRATIVO */}
-      {activePage === 'admin' && (
+      {isAdmin && activePage === 'catalog-admin' && <AdminCatalog catalog={catalog} formatPrice={formatPrice} />}
+      {isAdmin && activePage === 'admin' && (
 
         <section className="management-page admin-page">
 
@@ -1132,7 +793,7 @@ function App() {
 
             <button
               className="back-store-button"
-              onClick={() => setActivePage('store')}
+              onClick={() => openPage('store')}
             >
               ← Volver a la tienda
             </button>
@@ -1141,7 +802,8 @@ function App() {
 
           {/* INDICADORES */}
 
-          <div className="admin-stats">
+          <RequestStatus resource={history} label="Cargando pedidos…" />
+          {!history.loading && !history.error && <div className="admin-stats">
 
             <article className="admin-stat">
               <span>Total de pedidos</span>
@@ -1170,10 +832,10 @@ function App() {
             <article className="admin-stat admin-sales">
               <span>Ventas registradas</span>
               <strong>{formatPrice(totalSales)}</strong>
-              <small>Valor acumulado de pedidos</small>
+              <small>Pedidos vigentes, sin cancelaciones</small>
             </article>
 
-          </div>
+          </div>}
 
           {/* GESTIÓN DE PEDIDOS */}
 
@@ -1202,17 +864,15 @@ function App() {
                 onChange={e => setAdminStatusFilter(e.target.value)}
               >
                 <option value="Todos">Todos los estados</option>
-                <option value="Pendiente">Pendiente</option>
-                <option value="Confirmado">Confirmado</option>
-                <option value="Enviado">Enviado</option>
-                <option value="Entregado">Entregado</option>
+                {Object.entries(statusNames).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
               </select>
 
             </div>
 
             {/* LISTADO */}
 
-            {adminFilteredOrders.length === 0 ? (
+            {statusError && <p role="alert" className="login-error">{statusError}</p>}
+            {!history.loading && !history.error && (adminFilteredOrders.length === 0 ? (
 
               <div className="history-empty">
                 <span>📦</span>
@@ -1237,17 +897,17 @@ function App() {
 
                       <div>
                         <span>Número de pedido</span>
-                        <strong>{order.id}</strong>
+                        <strong>{order.orderNumber}</strong>
                       </div>
 
                       <div>
                         <span>Cliente</span>
-                        <strong>{order.customer.name}</strong>
+                        <strong>{order.customerName}</strong>
                       </div>
 
                       <div>
                         <span>Fecha</span>
-                        <strong>{order.date}</strong>
+                        <strong>{formatDate(order.createdAt)}</strong>
                       </div>
 
                       <div>
@@ -1265,6 +925,7 @@ function App() {
                         <select
                           className="admin-status-select"
                           value={order.status}
+                          disabled={!!updating || !nextStatuses[order.status]?.length}
                           onChange={e =>
                             updateOrderStatus(
                               order.id,
@@ -1272,10 +933,8 @@ function App() {
                             )
                           }
                         >
-                          <option value="Pendiente">Pendiente</option>
-                          <option value="Confirmado">Confirmado</option>
-                          <option value="Enviado">Enviado</option>
-                          <option value="Entregado">Entregado</option>
+                          {[order.status, ...(nextStatuses[order.status] || [])].map(code =>
+                            <option key={code} value={code}>{statusNames[code]}</option> )}
                         </select>
 
                       </label>
@@ -1312,13 +971,13 @@ function App() {
                             key={item.id}
                           >
 
-                            <img
-                              src={item.image}
-                              alt={item.name}
+                            <ProductImage
+                              src={byId.get(item.productId)?.image}
+                              alt={item.productName}
                             />
 
                             <div>
-                              <strong>{item.name}</strong>
+                              <strong>{item.productName}</strong>
                               <span>
                                 Cantidad: {item.quantity}
                               </span>
@@ -1326,7 +985,7 @@ function App() {
 
                             <b>
                               {formatPrice(
-                                item.price * item.quantity
+                                item.unitPrice * item.quantity
                               )}
                             </b>
 
@@ -1340,32 +999,32 @@ function App() {
 
                           <p>
                             <strong>Nombre:</strong>
-                            {' '}{order.customer.name}
+                            {' '}{order.customerName}
                           </p>
 
                           <p>
                             <strong>Correo:</strong>
-                            {' '}{order.customer.email}
+                            {' '}{order.customerEmail}
                           </p>
 
                           <p>
                             <strong>Teléfono:</strong>
-                            {' '}{order.customer.phone}
+                            {' '}{order.phone}
                           </p>
 
                           <p>
                             <strong>Ciudad:</strong>
-                            {' '}{order.customer.city}
+                            {' '}{order.city}
                           </p>
 
                           <p>
                             <strong>Dirección:</strong>
-                            {' '}{order.customer.address}
+                            {' '}{order.address}
                           </p>
 
                           <p>
                             <strong>Observaciones:</strong>
-                            {' '}{order.customer.notes || 'Sin observaciones'}
+                            {' '}{order.notes || 'Sin observaciones'}
                           </p>
 
                         </div>
@@ -1380,7 +1039,7 @@ function App() {
 
               </div>
 
-            )}
+            ))}
 
           </div>
 
@@ -1404,74 +1063,23 @@ function App() {
       </footer>
 
       {/* VENTANA DE DETALLES */}
-      {selectedProduct && (
-        <div
-          className="modal-overlay"
-          onClick={() => setSelectedProduct(null)}
-        >
-          <div
-            className="product-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="close-button"
-              onClick={() => setSelectedProduct(null)}
-            >
-              ✕
-            </button>
-
-            <img
-              src={selectedProduct.image}
-              alt={selectedProduct.name}
-            />
-
-            <div className="modal-info">
-              <span className="product-category">
-                {selectedProduct.category}
-              </span>
-
-              <h2>{selectedProduct.name}</h2>
-
-              <div className="rating">
-                ★ {selectedProduct.rating}
-              </div>
-
-              <p>{selectedProduct.description}</p>
-
-              <h3>{formatPrice(selectedProduct.price)}</h3>
-
-              <p>
-                Disponibilidad: {selectedProduct.stock > 0
-                  ? `${selectedProduct.stock} unidades`
-                  : 'Agotado'}
-              </p>
-
-              <button
-                className="primary-button"
-                disabled={selectedProduct.stock === 0}
-                onClick={() => addToCart(selectedProduct)}
-              >
-                Agregar al carrito
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {selectedId && <ProductDetails key={selectedId} id={selectedId} canBuy={isClient}
+        formatPrice={formatPrice} onClose={() => setSelectedId(null)} onAdd={addToCart} />}
 
 
       {/* FORMULARIO DE COMPRA */}
-      {checkoutOpen && (
+      {isClient && checkoutOpen && (
         <div
           className="modal-overlay"
-          onClick={() => setCheckoutOpen(false)}
+          onClick={() => { if (!submitting) setCheckoutOpen(false); }}
         >
           <div
-            className="checkout-modal"
+            className="checkout-modal" role="dialog" aria-modal="true" aria-label="Finalizar pedido"
             onClick={(e) => e.stopPropagation()}
           >
 
             <button
-              className="close-button checkout-close"
+              className="close-button checkout-close" aria-label="Cerrar compra" disabled={submitting}
               onClick={() => setCheckoutOpen(false)}
             >
               ✕
@@ -1495,22 +1103,14 @@ function App() {
                 <label>
                   Nombre completo *
                   <input
-                    type="text"
-                    name="name"
-                    placeholder="Escribe tu nombre"
-                    required
-                    minLength="3"
-                    maxLength="80"
+                    type="text" name="name" value={currentUser.name} readOnly
                   />
                 </label>
 
                 <label>
                   Correo electrónico *
                   <input
-                    type="email"
-                    name="email"
-                    placeholder="ejemplo@correo.com"
-                    required
+                    type="email" name="email" value={currentUser.email} readOnly
                   />
                 </label>
 
@@ -1532,7 +1132,7 @@ function App() {
                   Ciudad o municipio *
                   <input
                     type="text"
-                    name="city"
+                    name="city" autoComplete="address-level2" maxLength={100}
                     placeholder="Ciudad de entrega"
                     required
                   />
@@ -1542,7 +1142,7 @@ function App() {
                   Dirección completa *
                   <input
                     type="text"
-                    name="address"
+                    name="address" autoComplete="street-address" maxLength={250}
                     placeholder="Dirección de entrega"
                     required
                   />
@@ -1551,22 +1151,21 @@ function App() {
                 <label>
                   Observaciones adicionales
                   <textarea
-                    name="notes"
+                    name="notes" maxLength={500}
                     placeholder="Indicaciones para la entrega (opcional)"
                     rows="3"
                   />
                 </label>
 
-                <button
-                  type="submit"
-                  className="primary-button confirm-order-button"
-                >
-                  Confirmar pedido
+                {checkoutError && <p className="login-error" role="alert">{checkoutError}</p>}
+                <RequestStatus resource={catalog} label="Comprobando inventario…" />
+                {invalidCart && !catalog.loading && !catalog.error && <p role="alert">Revisa las cantidades disponibles en el carrito.</p>}
+                <button type="submit" className="primary-button confirm-order-button" disabled={submitting || !canCheckout}>
+                  {submitting ? 'Registrando pedido…' : 'Confirmar pedido'}
                 </button>
 
                 <p className="form-disclaimer">
-                  Este registro es una simulación académica.
-                  No se realiza ningún cobro.
+                  Compra académica sin cobro en línea.
                 </p>
 
               </form>
@@ -1578,7 +1177,7 @@ function App() {
                 {cart.map(item => (
                   <div className="checkout-item" key={item.id}>
 
-                    <img src={item.image} alt={item.name} />
+                    <ProductImage src={item.image} alt={item.name} />
 
                     <div>
                       <strong>{item.name}</strong>
@@ -1630,6 +1229,7 @@ function App() {
               </button>
             </div>
 
+            <RequestStatus resource={catalog} label="Cargando inventario…" />
             {cart.length === 0 ? (
               <div className="empty-cart">
                 <span>🛍</span>
@@ -1650,14 +1250,16 @@ function App() {
                   {cart.map((item) => (
                     <div className="cart-item" key={item.id}>
 
-                      <img src={item.image} alt={item.name} />
+                      <ProductImage src={item.image} alt={item.name} />
 
                       <div className="cart-item-info">
                         <strong>{item.name}</strong>
                         <span>{formatPrice(item.price)}</span>
+                        {item.quantity > item.stock && !catalog.loading && <span className="stock out-stock">Disponibles: {item.stock}</span>}
 
                         <div className="quantity-controls">
                           <button
+                            aria-label={`Reducir cantidad de ${item.name}`} disabled={item.quantity <= 1}
                             onClick={() => updateQuantity(item.id, -1)}
                           >
                             −
@@ -1666,7 +1268,8 @@ function App() {
                           <span>{item.quantity}</span>
 
                           <button
-                            disabled={item.quantity >= item.stock}
+                            aria-label={`Aumentar cantidad de ${item.name}`}
+                            disabled={item.quantity >= Math.min(item.stock, 100)}
                             onClick={() => updateQuantity(item.id, 1)}
                           >
                             +
@@ -1695,8 +1298,9 @@ function App() {
                   <p>El envío se calculará posteriormente.</p>
 
                   <button
-                    className="primary-button"
+                    className="primary-button" disabled={!canCheckout}
                     onClick={() => {
+                      setCheckoutError('');
                       setCartOpen(false);
                       setCheckoutOpen(true);
                     }}

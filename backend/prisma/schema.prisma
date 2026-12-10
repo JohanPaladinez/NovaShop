@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMERACIONES
+// ==========================================
+
+enum UserRole {
+  ADMIN
+  CLIENT
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+// ==========================================
+// USUARIOS
+// ==========================================
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(CLIENT)
+
+  orders Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+// ==========================================
+// CATEGORIAS
+// ==========================================
+
+model Category {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String  @unique
+  description String?
+  slug        String  @unique
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("categories")
+}
+
+// ==========================================
+// PRODUCTOS
+// ==========================================
+
+model Product {
+  id         String @id @default(uuid()) @db.Uuid
+  categoryId String @db.Uuid
+
+  name        String
+  description String?
+  price       Decimal  @db.Decimal(10, 2)
+  oldPrice    Decimal? @db.Decimal(10, 2)
+
+  stock    Int     @default(0)
+  imageUrl String?
+  rating   Decimal @default(0) @db.Decimal(3, 2)
+  isActive Boolean @default(true)
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([name])
+  @@index([isActive])
+  @@map("products")
+}
+
+// ==========================================
+// PEDIDOS
+// ==========================================
+
+model Order {
+  id          String @id @default(uuid()) @db.Uuid
+  orderNumber String @unique
+
+  userId String      @db.Uuid
+  status OrderStatus @default(PENDING)
+
+  customerName  String
+  customerEmail String
+  phone         String
+  city          String
+  address       String
+  notes         String?
+
+  total Decimal @db.Decimal(10, 2)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  items OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+// ==========================================
+// DETALLES DE PEDIDOS
+// ==========================================
+
+model OrderItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  orderId   String @db.Uuid
+  productId String @db.Uuid
+
+  productName String
+  unitPrice   Decimal @db.Decimal(10, 2)
+  quantity    Int
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, productId])
+  @@index([productId])
+  @@map("order_items")
+}

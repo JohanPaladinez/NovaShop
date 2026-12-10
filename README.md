@@ -1,140 +1,115 @@
-# NovaShop – Tienda Virtual
+# NovaShop
 
-## 1. Descripción del proyecto
+NovaShop es una tienda académica con un catálogo, un carrito, un historial de compras y un panel de administración. React conserva el carrito de cada cliente en su pestaña. NestJS autentica las solicitudes mediante JWT y ejecuta las reglas de negocio. Prisma guarda usuarios, categorías, productos, pedidos y detalles en PostgreSQL. La compra registra un pedido sin efectuar un cobro.
 
-NovaShop es una aplicación web de comercio electrónico desarrollada para la asignatura Desarrollo de Aplicaciones Web. Su propósito es permitir que los usuarios consulten productos, realicen compras simuladas y puedan consultar sus pedidos.
+## Ejecutar el proyecto existente
 
-La aplicación cuenta con dos perfiles independientes: administrador y cliente. Cada uno dispone de funcionalidades diferentes según sus responsabilidades dentro de la plataforma.
+Se requieren Node.js 22.12 o superior, npm y una instancia de PostgreSQL accesible. El frontend está en la raíz y el backend en `backend/`. Si ambos ya tienen instaladas las dependencias y la base ya contiene los datos del proyecto, basta con abrir dos terminales desde la raíz.
 
-## 2. Tecnologías utilizadas
+**Terminal del backend**
 
-- **React 19:** desarrollo de la interfaz y gestión de los estados de la aplicación.
-- **JavaScript:** programación de las funcionalidades.
-- **Vite 8:** entorno de desarrollo y compilación.
-- **HTML5:** estructura de la aplicación.
-- **CSS3:** estilos y diseño adaptable.
-- **npm:** instalación y administración de dependencias.
-
-## 3. Perfiles de usuario
-
-### Administrador
-
-Puede:
-- Iniciar sesión en el perfil administrativo.
-- Consultar los pedidos registrados.
-- Buscar y filtrar pedidos.
-- Consultar los detalles de cada pedido.
-- Actualizar los estados de las compras.
-
-### Cliente
-
-Puede:
-- Iniciar sesión como cliente.
-- Consultar el catálogo de productos.
-- Buscar productos por nombre.
-- Filtrar por categoría y rango de precios.
-- Consultar los detalles de los productos.
-- Agregar productos al carrito.
-- Modificar cantidades.
-- Registrar pedidos mediante el formulario de entrega.
-- Consultar su propio historial de compras.
-
-## 4. Cuentas de demostración
-
-**Administrador**
-- Correo: admin@novashop.com
-- Contraseña: admin123
-
-**Cliente**
-- Correo: cliente@novashop.com
-- Contraseña: cliente123
-
-Estas cuentas se utilizan únicamente para las pruebas académicas de la aplicación.
-
-## 5. Datos simulados y supuestos
-
-Para demostrar el funcionamiento de NovaShop se utilizan datos de prueba:
-
-- Catálogo inicial de 8 productos.
-- Cuatro categorías: Tecnología, Hogar, Accesorios y Deporte.
-- Precios, descuentos, calificaciones y existencias simuladas.
-- Imágenes de referencia de productos.
-- Pedidos generados mediante compras de demostración.
-- Estados de pedidos: Pendiente, Confirmado, Enviado y Entregado.
-
-Los pedidos se almacenan temporalmente en los estados de React. Por esta razón, se pierden al recargar completamente la aplicación.
-
-Las compras no representan transacciones comerciales reales y no existe integración con pasarelas de pago.
-
-## 6. Diseño adaptable
-
-La interfaz está diseñada para utilizarse en diferentes tamaños de pantalla, incluyendo:
-
-- Computadores de escritorio.
-- Portátiles.
-- Tabletas.
-- Teléfonos celulares.
-
-## 7. Instalación y ejecución
-
-### Requisitos previos
-
-- Node.js 20.19 o superior, o 22.12 o superior.
-- npm.
-- Visual Studio Code.
-
-### Instalación
-
-Clonar o descargar el proyecto y abrir la carpeta `novashop` en Visual Studio Code.
-
-Abrir una terminal y ejecutar:
-
-```bash
-npm install
+```sh
+cd backend
+npm run start:dev
 ```
 
-### Ejecutar en desarrollo
+**Terminal del frontend**
 
-```bash
-npm run dev
+```sh
+npm run dev -- --port 5173 --strictPort
 ```
 
-Abrir en el navegador la dirección local que proporciona Vite.
+Abre la tienda en [localhost:5173](http://localhost:5173). El endpoint de salud comprueba la conexión efectiva con PostgreSQL. [Comprobar la base de datos](http://localhost:3000/health/db)
 
-### Compilar el proyecto
+### Instalación en un entorno nuevo
 
-```bash
-npm run build
+1. Ejecuta `npm ci` en la raíz y en `backend/`. Crea una base PostgreSQL para esta instalación.
+2. Configura las variables de la tabla siguiente. Los archivos locales de configuración están excluidos de Git.
+3. Desde `backend/`, ejecuta `npx prisma generate` y `npx prisma migrate deploy` para generar el cliente y aplicar las migraciones pendientes.
+4. Para poblar **una base nueva de demostración**, ejecuta `node prisma/seed.cjs`. El script carga cuatro categorías y ocho productos y actualiza precios y existencias si ya encuentra esos artículos. La tienda existente puede arrancar con sus datos actuales.
+5. Para inicializar el primer administrador en esa base, suministra las variables `ADMIN_*` y ejecuta `node prisma/create-admin.cjs`. El registro en la web crea clientes. Las contraseñas de las cuentas de demostración se eligen localmente.
+
+| Ubicación | Variable | Uso |
+| --- | --- | --- |
+| Raíz, `.env` | `VITE_API_URL` | URL pública de la API. En local se usa `http://localhost:3000/api`. Vite incorpora el valor al compilar. |
+| `backend/.env` | `DATABASE_URL` | Cadena PostgreSQL de la instalación, con usuario, contraseña y base de datos. |
+| `backend/.env` | `JWT_SECRET` | Clave privada usada por NestJS para firmar y verificar sesiones. |
+| `backend/.env` | `PORT` | Puerto de la API, por defecto `3000`. |
+| `backend/.env` | `FRONTEND_ORIGINS` | Opcional. Lista de orígenes permitidos, separados por comas. Por defecto se permiten localhost y 127.0.0.1 en los puertos 5173 y 4173. |
+| Entorno del script administrativo | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Identidad del primer administrador y contraseña privada de 12 caracteres como mínimo, hasta 72 bytes. |
+
+## Perfiles y pantallas
+
+| Perfil | Acciones |
+| --- | --- |
+| CLIENT | Registrarse, iniciar sesión, buscar por nombre, filtrar por categoría y precio, ordenar, ver detalles, ajustar el carrito, enviar los datos de entrega y consultar sus pedidos. |
+| ADMIN | Gestionar productos y categorías, consultar los pedidos de todos los clientes, buscar, revisar los datos de entrega y actualizar los estados admitidos. |
+
+La pestaña conserva el JWT y las cantidades del carrito al recargar. La sesión se verifica con `/auth/me`. Si hay un JWT válido guardado por la versión anterior, se recupera en la pestaña actual. Las pantallas de historial y administración consultan los pedidos de nuevo al abrirse. Cerrar sesión limpia el carrito de esa cuenta en la pestaña.
+
+## Modelo relacional
+
+```mermaid
+erDiagram
+    USERS ||--o{ ORDERS : realiza
+    ORDERS ||--|{ ORDER_ITEMS : contiene
+    PRODUCTS ||--o{ ORDER_ITEMS : identifica
+    CATEGORIES ||--o{ PRODUCTS : agrupa
 ```
 
-### Ejecutar la versión compilada
+Las claves primarias son UUID. El correo de usuario, el nombre y el slug de categoría, y el número público de pedido son únicos. El detalle conserva nombre, cantidad y precio unitario de la compra. El modelo está en `backend/prisma/schema.prisma` y el SQL versionado en `backend/prisma/migrations/`.
 
-```bash
-npm run preview
+## API REST
+
+Las rutas de la tabla usan el prefijo `/api`. Los recursos privados reciben `Authorization: Bearer <token>`. Los identificadores de recursos son UUID. Las respuestas de registro e ingreso contienen `user` y `accessToken`.
+
+| Método y ruta | Acceso | Entrada o resultado |
+| --- | --- | --- |
+| `POST /auth/register` | Público | Recibe `name`, `email`, `password`. Crea una cuenta CLIENT. |
+| `POST /auth/login` | Público | Recibe `email`, `password`. |
+| `GET /auth/me` | Autenticado | Devuelve el usuario de la sesión. |
+| `GET /categories`, `GET /categories/:id` | Público | Listado o detalle con nombre, slug y número de productos asociados. |
+| `POST /categories`, `PATCH /categories/:id` | ADMIN | Nombre, slug y descripción opcional. La edición recibe los campos modificados. |
+| `DELETE /categories/:id` | ADMIN | Elimina una categoría vacía. Una categoría con productos devuelve 409. |
+| `GET /products`, `GET /products/:id` | Público | Productos activos con categoría, precio, disponibilidad e imagen. |
+| `POST /products`, `PATCH /products/:id` | ADMIN | Al crear se requieren `name`, `categoryId` y `price`. Admite `description`, `stock`, `oldPrice`, `rating`, `imageUrl` e `isActive`. |
+| `DELETE /products/:id` | ADMIN | Desactiva el producto. Los detalles de pedidos existentes conservan su precio y nombre. |
+| `POST /orders` | CLIENT | Registra el pedido y devuelve `{ message, order }`. |
+| `GET /orders` | CLIENT o ADMIN | El cliente recibe sus pedidos. El administrador recibe todos. |
+| `GET /orders/:id` | Propietario o ADMIN | Pedido, datos de entrega y artículos. |
+| `PATCH /orders/:id/status` | ADMIN | Recibe `{ "status": "CONFIRMED" }` y devuelve el pedido actualizado. |
+
+Para crear un pedido sustituye el identificador de ejemplo por el UUID de un producto activo obtenido del catálogo.
+
+```json
+{
+  "phone": "3000000000",
+  "city": "Popayán",
+  "address": "Dirección de demostración",
+  "notes": "Entregar en recepción",
+  "items": [{ "productId": "<UUID del producto>", "quantity": 2 }]
+}
 ```
 
-## 8. Estructura del proyecto
+El servidor obtiene la identidad del JWT y los precios de PostgreSQL. Una transacción registra los detalles, calcula el total y descuenta el inventario. Cada pedido admite hasta 50 productos distintos y entre 1 y 100 unidades de cada uno, según disponibilidad. Una cancelación válida repone las unidades una sola vez.
 
-```text
-novashop/
-├── public/
-├── src/
-│   ├── assets/
-│   ├── App.jsx
-│   ├── App.css
-│   ├── index.css
-│   └── main.jsx
-├── index.html
-├── package.json
-├── package-lock.json
-├── vite.config.js
-└── README.md
-```
+| Estado actual | Siguientes estados |
+| --- | --- |
+| Pendiente (`PENDING`) | Confirmado o cancelado |
+| Confirmado (`CONFIRMED`) | Enviado o cancelado |
+| Enviado (`SHIPPED`) | Entregado |
+| Entregado o cancelado | Estado final |
 
-La lógica principal de la aplicación se encuentra concentrada en `App.jsx`, mientras que los estilos están organizados en `App.css` e `index.css`.
+Una validación fallida o una transición inválida devuelve 400. Una sesión inválida devuelve 401 y un rol sin permiso devuelve 403. Un recurso inexistente o un pedido de otro cliente devuelve 404. Las existencias insuficientes y los conflictos de unicidad devuelven 409.
 
-## 9. Alcance de la primera entrega
+## Compilación y demostración
 
-Esta primera versión corresponde al desarrollo del Frontend funcional de NovaShop. Utiliza información simulada para demostrar la navegación, los formularios, las búsquedas, los filtros, el carrito y la administración de pedidos.
+En la raíz ejecuta `npm run lint` y `npm run build`. Para servir el frontend compilado, usa `npm run preview -- --port 4173 --strictPort`. En `backend/` ejecuta `npm run lint`, `npm run build`, `npm test -- --runInBand` y `npm run test:e2e -- --runInBand`. La suite e2e de Nest requiere la configuración de JWT y una base accesible. El backend compilado arranca con `npm run start:prod` desde esa carpeta.
 
-La integración con una API REST propia y la persistencia en PostgreSQL corresponden a la siguiente etapa del proyecto.
+Puedes demostrar la integración con este recorrido en una base de prueba.
+
+1. Ingresa como administrador y crea una categoría con un producto de cuatro unidades. Anota su precio.
+2. Registra un cliente, filtra por la categoría, abre el detalle y agrega dos unidades. Recarga la página y confirma el pedido con los datos de entrega.
+3. Comprueba el número y el total en **Mis pedidos**. El total corresponde al doble del precio unitario y el catálogo muestra dos unidades restantes.
+4. Ingresa con otro cliente y comprueba que su historial solo contiene compras de esa cuenta.
+5. Regresa como administrador, busca el número del pedido, confirma y luego cancela. Al ingresar nuevamente como comprador se ve **Cancelado** y el catálogo vuelve a mostrar cuatro unidades.
