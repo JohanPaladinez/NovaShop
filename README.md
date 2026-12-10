@@ -2,6 +2,12 @@
 
 NovaShop es una tienda académica con un catálogo, un carrito, un historial de compras y un panel de administración. React conserva el carrito de cada cliente en su pestaña. NestJS autentica las solicitudes mediante JWT y ejecuta las reglas de negocio. Prisma guarda usuarios, categorías, productos, pedidos y detalles en PostgreSQL. La compra registra un pedido sin efectuar un cobro.
 
+## Video demostrativo
+
+La grabación muestra la aplicación en ejecución con PostgreSQL y cuentas de prueba. Recorre el catálogo, el registro de cliente, el carrito, la compra, el historial y la cancelación desde el panel administrativo. [Ver o descargar el video (MP4)](docs/novashop-demo.mp4)
+
+El recorrido incluye capítulos y datos para verificar el resultado de cada operación. [Guía de demostración](docs/demostracion.md)
+
 ## Ejecutar el proyecto existente
 
 Se requieren Node.js 22.12 o superior, npm y una instancia de PostgreSQL accesible. El frontend está en la raíz y el backend en `backend/`. Si ambos ya tienen instaladas las dependencias y la base ya contiene los datos del proyecto, basta con abrir dos terminales desde la raíz.
@@ -23,11 +29,19 @@ Abre la tienda en [localhost:5173](http://localhost:5173). El endpoint de salud 
 
 ### Instalación en un entorno nuevo
 
-1. Ejecuta `npm ci` en la raíz y en `backend/`. Crea una base PostgreSQL para esta instalación.
-2. Configura las variables de la tabla siguiente. Los archivos locales de configuración están excluidos de Git.
-3. Desde `backend/`, ejecuta `npx prisma generate` y `npx prisma migrate deploy` para generar el cliente y aplicar las migraciones pendientes.
-4. Para poblar **una base nueva de demostración**, ejecuta `node prisma/seed.cjs`. El script carga cuatro categorías y ocho productos y actualiza precios y existencias si ya encuentra esos artículos. La tienda existente puede arrancar con sus datos actuales.
-5. Para inicializar el primer administrador en esa base, suministra las variables `ADMIN_*` y ejecuta `node prisma/create-admin.cjs`. El registro en la web crea clientes. Las contraseñas de las cuentas de demostración se eligen localmente.
+1. Clona el repositorio y crea una base vacía llamada `novashop` en PostgreSQL. Puedes hacerlo desde pgAdmin o con `CREATE DATABASE novashop;` en una sesión conectada como usuario con permiso de creación.
+2. Desde la raíz, ejecuta `npm ci`. Copia [`.env.example`](.env.example) como `.env` si necesitas cambiar la URL de la API.
+3. Entra a `backend/`, ejecuta `npm ci` y copia [`backend/.env.example`](backend/.env.example) como `backend/.env`. Completa `DATABASE_URL` y `JWT_SECRET`. Puedes generar una clave local con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+4. Desde `backend/`, ejecuta los siguientes comandos. El script de carga está pensado para una **base nueva de demostración**. Si encuentra sus artículos en una base existente, actualiza sus precios y existencias.
+
+   ```sh
+   npx prisma generate
+   npx prisma migrate deploy
+   node prisma/seed.cjs
+   ```
+
+5. Completa `ADMIN_NAME`, `ADMIN_EMAIL` y `ADMIN_PASSWORD` en `backend/.env` y ejecuta `node prisma/create-admin.cjs` una vez. Las cuentas de cliente se crean desde **Crear cuenta de cliente**.
+6. Inicia el backend y el frontend en terminales separadas con los comandos de la sección anterior. Abre la tienda después de confirmar que `/health/db` responde con `status: ok`.
 
 | Ubicación | Variable | Uso |
 | --- | --- | --- |
@@ -36,7 +50,7 @@ Abre la tienda en [localhost:5173](http://localhost:5173). El endpoint de salud 
 | `backend/.env` | `JWT_SECRET` | Clave privada usada por NestJS para firmar y verificar sesiones. |
 | `backend/.env` | `PORT` | Puerto de la API, por defecto `3000`. |
 | `backend/.env` | `FRONTEND_ORIGINS` | Opcional. Lista de orígenes permitidos, separados por comas. Por defecto se permiten localhost y 127.0.0.1 en los puertos 5173 y 4173. |
-| Entorno del script administrativo | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Identidad del primer administrador y contraseña privada de 12 caracteres como mínimo, hasta 72 bytes. |
+| `backend/.env`, para el script administrativo | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Identidad del primer administrador y contraseña privada de 12 caracteres como mínimo, hasta 72 bytes. |
 
 ## Perfiles y pantallas
 
